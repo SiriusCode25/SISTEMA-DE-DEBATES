@@ -1,0 +1,6 @@
+{
+  "name": "IUS DEBATE PERÚ",
+  "description": "Plataforma multijugador de juicios y debates jurídicos en tiempo real para estudiantes de derecho en Perú, impulsada por Inteligencia Artificial.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
