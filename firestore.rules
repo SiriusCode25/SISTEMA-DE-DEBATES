@@ -1,0 +1,1188 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- GLOBAL PRIMITIVES ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandle(handle) {
+      return handle is string && handle.size() >= 3 && handle.size() <= 24 && handle.matches('^[a-z0-9_]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'jeancarlosrondonromero5@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'jeancarlosrondonromero5@gmail.com';
+    }
+
+    function isNotBannedUser() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.is_banned == 0;
+    }
+
+    // ---------- VALIDATION BLUEPRINTS ----------
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'username', 'email', 'role', 'points', 'rank_title',
+          'is_premium', 'is_banned', 'tutorial_completed', 'last_seen', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'full_name', 'username', 'email', 'phone_number', 'role', 'points', 'rank_title',
+          'is_premium', 'is_banned', 'tutorial_completed', 'last_seen',
+          'last_claimed_match_id', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && data.uid.size() <= 128
+        && (!('full_name' in data) || (data.full_name is string && data.full_name.size() >= 2 && data.full_name.size() <= 120))
+        && isValidHandle(data.username)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && (!('phone_number' in data) || (data.phone_number is string && data.phone_number.size() >= 6 && data.phone_number.size() <= 24))
+        && data.role in ['USER', 'ADMIN']
+        && data.points is int && data.points >= 0 && data.points <= 1000000
+        && data.rank_title is string && data.rank_title.size() >= 1 && data.rank_title.size() <= 64
+        && data.is_premium in [0, 1]
+        && data.is_banned in [0, 1]
+        && data.tutorial_completed in [0, 1]
+        && data.last_seen is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('last_claimed_match_id' in data) || isValidId(data.last_claimed_match_id));
+    }
+
+    function isValidPublicProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'username', 'points', 'rank_title', 'is_premium', 'is_banned', 'last_seen', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'points', 'rank_title', 'is_premium', 'is_banned', 'last_seen', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && data.uid.size() <= 128
+        && isValidHandle(data.username)
+        && data.points is int && data.points >= 0 && data.points <= 1000000
+        && data.rank_title is string && data.rank_title.size() >= 1 && data.rank_title.size() <= 64
+        && data.is_premium in [0, 1]
+        && data.is_banned in [0, 1]
+        && data.last_seen is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameClaim(data) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() >= 3 && data.email.size() <= 180))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminGrant(data, uid) {
+      return data.keys().hasAll(['uid', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'grantedAt'])
+        && isValidId(data.uid) && data.uid == uid
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'intro_sec', 'opening_sec', 'debate_sec', 'judge_q_sec', 'closing_sec',
+          'points_win', 'points_loss', 'whatsapp_phone', 'judge_strictness',
+          'music_enabled', 'music_narration_id', 'music_narration_name', 'music_narration_mime', 'music_narration_chunks',
+          'music_debate_id', 'music_debate_name', 'music_debate_mime', 'music_debate_chunks',
+          'music_verdict_id', 'music_verdict_name', 'music_verdict_mime', 'music_verdict_chunks',
+          'music_vol_narration', 'music_vol_debate', 'music_vol_verdict', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'intro_sec', 'opening_sec', 'debate_sec', 'judge_q_sec', 'closing_sec',
+          'points_win', 'points_loss', 'whatsapp_phone', 'whatsapp_group_url', 'judge_strictness',
+          'music_enabled', 'music_narration_id', 'music_narration_name', 'music_narration_mime', 'music_narration_chunks',
+          'music_debate_id', 'music_debate_name', 'music_debate_mime', 'music_debate_chunks',
+          'music_verdict_id', 'music_verdict_name', 'music_verdict_mime', 'music_verdict_chunks',
+          'music_vol_narration', 'music_vol_debate', 'music_vol_verdict', 'updatedAt'
+        ])
+        && data.intro_sec is int && data.intro_sec >= 15 && data.intro_sec <= 180
+        && data.opening_sec is int && data.opening_sec >= 20 && data.opening_sec <= 300
+        && data.debate_sec is int && data.debate_sec >= 20 && data.debate_sec <= 300
+        && data.judge_q_sec is int && data.judge_q_sec >= 15 && data.judge_q_sec <= 180
+        && data.closing_sec is int && data.closing_sec >= 20 && data.closing_sec <= 300
+        && data.points_win is int && data.points_win >= 5 && data.points_win <= 100
+        && data.points_loss is int && data.points_loss >= -100 && data.points_loss <= 0
+        && data.whatsapp_phone is string && data.whatsapp_phone.size() >= 6 && data.whatsapp_phone.size() <= 24
+        && (!('whatsapp_group_url' in data) || (data.whatsapp_group_url is string && data.whatsapp_group_url.size() <= 300))
+        && data.judge_strictness in ['MODERADO', 'ALTO', 'IMPLACABLE']
+        && data.music_enabled in [0, 1]
+        && data.music_narration_id is string && data.music_narration_id.size() <= 128
+        && data.music_narration_name is string && data.music_narration_name.size() <= 160
+        && data.music_narration_mime is string && data.music_narration_mime.size() <= 64
+        && data.music_narration_chunks is int && data.music_narration_chunks >= 0 && data.music_narration_chunks <= 40
+        && data.music_debate_id is string && data.music_debate_id.size() <= 128
+        && data.music_debate_name is string && data.music_debate_name.size() <= 160
+        && data.music_debate_mime is string && data.music_debate_mime.size() <= 64
+        && data.music_debate_chunks is int && data.music_debate_chunks >= 0 && data.music_debate_chunks <= 40
+        && data.music_verdict_id is string && data.music_verdict_id.size() <= 128
+        && data.music_verdict_name is string && data.music_verdict_name.size() <= 160
+        && data.music_verdict_mime is string && data.music_verdict_mime.size() <= 64
+        && data.music_verdict_chunks is int && data.music_verdict_chunks >= 0 && data.music_verdict_chunks <= 40
+        && data.music_vol_narration is int && data.music_vol_narration >= 0 && data.music_vol_narration <= 100
+        && data.music_vol_debate is int && data.music_vol_debate >= 0 && data.music_vol_debate <= 100
+        && data.music_vol_verdict is int && data.music_vol_verdict >= 0 && data.music_vol_verdict <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAudioTrackMeta(data, trackId) {
+      return data.keys().hasAll(['trackId', 'stage', 'name', 'mime', 'chunkCount', 'byteLength', 'uploadedBy', 'createdAt'])
+        && data.keys().hasOnly(['trackId', 'stage', 'name', 'mime', 'chunkCount', 'byteLength', 'uploadedBy', 'createdAt'])
+        && isValidId(data.trackId) && data.trackId == trackId
+        && data.stage in ['narration', 'debate', 'verdict']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.mime is string && data.mime.size() >= 5 && data.mime.size() <= 64
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 40
+        && data.byteLength is int && data.byteLength >= 1 && data.byteLength <= 15728640
+        && isValidId(data.uploadedBy) && data.uploadedBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAudioChunk(data) {
+      return data.keys().hasAll(['index', 'data', 'uploadedBy'])
+        && data.keys().hasOnly(['index', 'data', 'uploadedBy'])
+        && data.index is int && data.index >= 0 && data.index < 40
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000
+        && isValidId(data.uploadedBy) && data.uploadedBy == request.auth.uid;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['users', 'requester_id', 'requester_username', 'addressee_id', 'addressee_username', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['users', 'requester_id', 'requester_username', 'addressee_id', 'addressee_username', 'status', 'createdAt', 'updatedAt'])
+        && data.users is list && data.users.size() == 2
+        && data.users[0] is string && data.users[0].size() <= 128
+        && data.users[1] is string && data.users[1].size() <= 128
+        && isValidId(data.requester_id) && data.requester_id in data.users
+        && isValidId(data.addressee_id) && data.addressee_id in data.users
+        && data.requester_id != data.addressee_id
+        && isValidHandle(data.requester_username)
+        && isValidHandle(data.addressee_username)
+        && data.status in ['PENDING', 'ACCEPTED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['match_id', 'match_code', 'mode', 'legal_branch', 'case_title', 'sender_id', 'sender_username', 'sender_rank', 'receiver_id', 'team', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['match_id', 'match_code', 'mode', 'legal_branch', 'case_title', 'sender_id', 'sender_username', 'sender_rank', 'receiver_id', 'team', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.match_id)
+        && data.match_code is string && data.match_code.size() >= 4 && data.match_code.size() <= 12
+        && data.mode in ['1v1', '2v2']
+        && data.legal_branch is string && data.legal_branch.size() >= 2 && data.legal_branch.size() <= 40
+        && data.case_title is string && data.case_title.size() >= 3 && data.case_title.size() <= 240
+        && isValidId(data.sender_id)
+        && isValidHandle(data.sender_username)
+        && data.sender_rank is string && data.sender_rank.size() >= 2 && data.sender_rank.size() <= 64
+        && isValidId(data.receiver_id)
+        && data.sender_id != data.receiver_id
+        && data.team in ['A', 'B']
+        && data.status in ['PENDING', 'ACCEPTED', 'DECLINED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCaseDataMap(c) {
+      return c is map
+        && c.keys().hasAll(['titulo', 'narracion_voz', 'contexto_hechos', 'postura_a_favor', 'postura_en_contra', 'leyes_en_conflicto'])
+        && c.keys().hasOnly(['titulo', 'narracion_voz', 'contexto_hechos', 'postura_a_favor', 'postura_en_contra', 'leyes_en_conflicto'])
+        && c.titulo is string && c.titulo.size() <= 300
+        && c.narracion_voz is string && c.narracion_voz.size() <= 2000
+        && c.contexto_hechos is string && c.contexto_hechos.size() <= 3000
+        && c.postura_a_favor is string && c.postura_a_favor.size() <= 2000
+        && c.postura_en_contra is string && c.postura_en_contra.size() <= 2000
+        && c.leyes_en_conflicto is list && c.leyes_en_conflicto.size() >= 1 && c.leyes_en_conflicto.size() <= 10
+        && c.leyes_en_conflicto[0] is string && c.leyes_en_conflicto[0].size() <= 200;
+    }
+
+    function isValidMatchRoom(data) {
+      return data.keys().hasAll([
+          'code', 'mode', 'legal_branch', 'case_title', 'case_data', 'status',
+          'current_phase', 'current_turn_team', 'turn_step', 'phase_ends_at',
+          'awaiting_turn_narration', 'narration_message_id', 'narration_speaker_name',
+          'narration_team', 'narration_text', 'narration_duration_sec',
+          'winner_team', 'ai_verdict', 'judge_question', 'is_public',
+          'host_user_id', 'host_username', 'host_rank', 'host_points',
+          'participant_ids', 'team_a_ids', 'team_b_ids', 'participant_count',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'mode', 'legal_branch', 'case_title', 'case_data', 'status',
+          'current_phase', 'current_turn_team', 'turn_step', 'phase_ends_at',
+          'awaiting_turn_narration', 'narration_message_id', 'narration_speaker_name',
+          'narration_team', 'narration_text', 'narration_duration_sec',
+          'winner_team', 'ai_verdict', 'judge_question', 'is_public',
+          'host_user_id', 'host_username', 'host_rank', 'host_points',
+          'participant_ids', 'team_a_ids', 'team_b_ids', 'participant_count',
+          'match_kind', 'event_id', 'event_round',
+          'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 12
+        && data.mode in ['1v1', '2v2']
+        && data.legal_branch is string && data.legal_branch.size() >= 2 && data.legal_branch.size() <= 40
+        && data.case_title is string && data.case_title.size() >= 3 && data.case_title.size() <= 240
+        && isValidCaseDataMap(data.case_data)
+        && data.status in ['WAITING', 'ACTIVE', 'DELIBERATING', 'FINISHED', 'CANCELLED']
+        && data.current_phase is int && data.current_phase >= 0 && data.current_phase <= 6
+        && data.current_turn_team in ['A', 'B', 'ALL']
+        && data.turn_step is int && data.turn_step >= 0 && data.turn_step <= 10
+        && (data.phase_ends_at == null || data.phase_ends_at is int)
+        && data.awaiting_turn_narration is bool
+        && data.narration_message_id is string && data.narration_message_id.size() <= 128
+        && data.narration_speaker_name is string && data.narration_speaker_name.size() <= 40
+        && data.narration_team in ['A', 'B', 'JUDGE', '']
+        && data.narration_text is string && data.narration_text.size() <= 4500
+        && data.narration_duration_sec is int && data.narration_duration_sec >= 0 && data.narration_duration_sec <= 600
+        && data.winner_team in ['A', 'B', 'DRAW', '']
+        && (data.ai_verdict == null || data.ai_verdict is map)
+        && data.judge_question is string && data.judge_question.size() <= 1000
+        && data.is_public is bool
+        && isValidId(data.host_user_id)
+        && isValidHandle(data.host_username)
+        && data.host_rank is string && data.host_rank.size() <= 64
+        && data.host_points is int && data.host_points >= 0 && data.host_points <= 1000000
+        && data.participant_ids is list && data.participant_ids.size() >= 1 && data.participant_ids.size() <= 4
+        && data.participant_ids[0] is string && data.participant_ids[0].size() <= 128
+        && data.team_a_ids is list && data.team_a_ids.size() <= 2
+        && data.team_b_ids is list && data.team_b_ids.size() <= 2
+        && data.participant_count is int && data.participant_count == data.participant_ids.size()
+        && (!('match_kind' in data) || data.match_kind in ['STANDARD', 'RANDOM', 'EVENT'])
+        && (!('event_id' in data) || (data.event_id is string && data.event_id.size() <= 128))
+        && (!('event_round' in data) || (data.event_round is int && data.event_round >= 0 && data.event_round <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchParticipant(data, uid, matchId) {
+      return data.keys().hasAll([
+          'uid', 'match_id', 'username', 'team', 'role_label', 'skills_used',
+          'points_delta', 'points_applied', 'points', 'rank_title', 'is_premium',
+          'last_seen', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'match_id', 'username', 'team', 'role_label', 'skills_used',
+          'points_delta', 'points_applied', 'points', 'rank_title', 'is_premium',
+          'last_seen', 'joinedAt', 'updatedAt'
+        ])
+        && isValidId(data.uid) && data.uid == uid
+        && isValidId(data.match_id) && data.match_id == matchId
+        && isValidHandle(data.username)
+        && data.team in ['A', 'B']
+        && data.role_label is string && data.role_label.size() >= 1 && data.role_label.size() <= 64
+        && data.skills_used is int && data.skills_used >= 0 && data.skills_used <= 2
+        && data.points_delta is int && data.points_delta >= -100 && data.points_delta <= 100
+        && data.points_applied is bool
+        && data.points is int && data.points >= 0 && data.points <= 1000000
+        && data.rank_title is string && data.rank_title.size() >= 1 && data.rank_title.size() <= 64
+        && data.is_premium in [0, 1]
+        && data.last_seen is timestamp
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchMessage(data, matchId) {
+      return data.keys().hasAll(['match_id', 'user_id', 'sender_name', 'team', 'phase', 'content', 'was_cut_off', 'createdAt'])
+        && data.keys().hasOnly(['match_id', 'user_id', 'sender_name', 'team', 'phase', 'content', 'was_cut_off', 'createdAt'])
+        && isValidId(data.match_id) && data.match_id == matchId
+        && data.user_id is string && data.user_id.size() <= 128
+        && data.sender_name is string && data.sender_name.size() >= 1 && data.sender_name.size() <= 40
+        && data.team in ['A', 'B', 'JUDGE']
+        && data.phase is int && data.phase >= 1 && data.phase <= 6
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 3500
+        && data.was_cut_off in [0, 1]
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipient_id', 'kind', 'title', 'body', 'link', 'read', 'actor_username', 'createdAt'])
+        && data.keys().hasOnly(['recipient_id', 'kind', 'title', 'body', 'link', 'read', 'actor_username', 'createdAt'])
+        && isValidId(data.recipient_id)
+        && data.kind is string && data.kind.size() >= 3 && data.kind.size() <= 48
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 600
+        && data.link is string && data.link.size() <= 160
+        && data.read is bool
+        && data.actor_username is string && data.actor_username.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMatchmakingTicket(data, uid) {
+      return data.keys().hasAll(['uid', 'username', 'rank_title', 'points', 'is_premium', 'mode', 'legal_branch', 'status', 'match_id', 'match_code', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'rank_title', 'points', 'is_premium', 'mode', 'legal_branch', 'status', 'match_id', 'match_code', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == uid
+        && isValidHandle(data.username)
+        && data.rank_title is string && data.rank_title.size() >= 1 && data.rank_title.size() <= 64
+        && data.points is int && data.points >= 0 && data.points <= 1000000
+        && data.is_premium in [0, 1]
+        && data.mode in ['1v1', '2v2']
+        && data.legal_branch is string && data.legal_branch.size() >= 2 && data.legal_branch.size() <= 40
+        && data.status in ['WAITING', 'MATCHED', 'CANCELLED']
+        && data.match_id is string && data.match_id.size() <= 128
+        && data.match_code is string && data.match_code.size() <= 12
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpecialEvent(data, eventId) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'legal_branch', 'complexity', 'prize_description',
+          'case_data', 'is_active', 'status', 'current_round', 'champion_uid',
+          'champion_username', 'ai_strategy_note', 'created_by', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'legal_branch', 'complexity', 'prize_description',
+          'case_data', 'is_active', 'status', 'cancel_reason', 'current_round', 'champion_uid',
+          'champion_username', 'ai_strategy_note', 'created_by', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == eventId
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && data.description is string && data.description.size() >= 3 && data.description.size() <= 1200
+        && data.legal_branch is string && data.legal_branch.size() >= 2 && data.legal_branch.size() <= 40
+        && data.complexity in ['ALTO IMPACTO', 'CRISIS CONSTITUCIONAL', 'SUPREMO']
+        && data.prize_description is string && data.prize_description.size() >= 3 && data.prize_description.size() <= 500
+        && isValidCaseDataMap(data.case_data)
+        && data.is_active is bool
+        && data.status in ['REGISTRATION', 'IN_PROGRESS', 'FINISHED', 'CANCELLED']
+        && (!('cancel_reason' in data) || (data.cancel_reason is string && data.cancel_reason.size() <= 300))
+        && data.current_round is int && data.current_round >= 0 && data.current_round <= 20
+        && data.champion_uid is string && data.champion_uid.size() <= 128
+        && data.champion_username is string && data.champion_username.size() <= 24
+        && data.ai_strategy_note is string && data.ai_strategy_note.size() <= 1000
+        && isValidId(data.created_by)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventRegistration(data, uid) {
+      return data.keys().hasAll(['uid', 'username', 'rank_title', 'points', 'status', 'note', 'requestedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'rank_title', 'points', 'status', 'note', 'requestedAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == uid
+        && isValidHandle(data.username)
+        && data.rank_title is string && data.rank_title.size() >= 1 && data.rank_title.size() <= 64
+        && data.points is int && data.points >= 0 && data.points <= 1000000
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED', 'ELIMINATED', 'CHAMPION']
+        && data.note is string && data.note.size() <= 300
+        && data.requestedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventBracket(data, eventId) {
+      return data.keys().hasAll([
+          'id', 'event_id', 'round', 'slot', 'round_label', 'match_id', 'match_code',
+          'player_a_uid', 'player_a_username', 'player_b_uid', 'player_b_username',
+          'winner_uid', 'winner_username', 'status', 'strategy_reason', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'event_id', 'round', 'slot', 'round_label', 'match_id', 'match_code',
+          'player_a_uid', 'player_a_username', 'player_b_uid', 'player_b_username',
+          'winner_uid', 'winner_username', 'status', 'strategy_reason', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.event_id) && data.event_id == eventId
+        && data.round is int && data.round >= 1 && data.round <= 20
+        && data.slot is int && data.slot >= 1 && data.slot <= 64
+        && data.round_label is string && data.round_label.size() >= 1 && data.round_label.size() <= 64
+        && data.match_id is string && data.match_id.size() <= 128
+        && data.match_code is string && data.match_code.size() <= 12
+        && data.player_a_uid is string && data.player_a_uid.size() <= 128
+        && data.player_a_username is string && data.player_a_username.size() <= 40
+        && data.player_b_uid is string && data.player_b_uid.size() <= 128
+        && data.player_b_username is string && data.player_b_username.size() <= 40
+        && data.winner_uid is string && data.winner_uid.size() <= 128
+        && data.winner_username is string && data.winner_username.size() <= 40
+        && data.status in ['PENDING', 'READY', 'FINISHED', 'BYE']
+        && data.strategy_reason is string && data.strategy_reason.size() <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'full_name', 'category', 'subject', 'message',
+          'status', 'admin_note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'full_name', 'category', 'subject', 'message',
+          'status', 'admin_note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidHandle(data.username)
+        && data.full_name is string && data.full_name.size() <= 120
+        && data.category in ['QUEJA', 'SUGERENCIA']
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.message is string && data.message.size() >= 6 && data.message.size() <= 1200
+        && data.status in ['PENDING', 'REVIEWED']
+        && data.admin_note is string && data.admin_note.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'sent_by', 'recipient_count', 'createdAt'])
+        && data.keys().hasOnly(['title', 'body', 'sent_by', 'recipient_count', 'createdAt'])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 6 && data.body.size() <= 600
+        && isValidId(data.sent_by)
+        && data.recipient_count is int && data.recipient_count >= 0 && data.recipient_count <= 100000
+        && data.createdAt is timestamp;
+    }
+
+    // ---------- COLLECTION RULES ----------
+
+    // Connectivity probe doc
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Admins registry
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminGrant(incoming(), uid) && incoming().grantedAt == request.time;
+      allow update: if isAdmin() && isValidId(uid) && isValidAdminGrant(incoming(), uid) && incoming().grantedAt == existing().grantedAt;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Private User Accounts (PII isolated here)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidUserAccount(incoming(), uid)
+        && 'full_name' in incoming()
+        && (!isBootstrappedAdminEmail() ? ('phone_number' in incoming()) : true)
+        && incoming().email == request.auth.token.email
+        && incoming().points == 0
+        && incoming().is_banned == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().last_seen == request.time
+        && (
+          (isBootstrappedAdminEmail() && incoming().role == 'ADMIN' && incoming().is_premium == 1 && incoming().tutorial_completed == 1) ||
+          (!isBootstrappedAdminEmail() && incoming().role == 'USER' && incoming().is_premium == 0)
+        )
+        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().username))
+        && existsAfter(/databases/$(database)/documents/public_profiles/$(uid));
+
+      allow update: if isSignedIn() && isValidId(uid) && isValidUserAccount(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['is_premium', 'is_banned', 'points', 'rank_title', 'tutorial_completed', 'updatedAt'])
+          ) ||
+          (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().is_premium == existing().is_premium &&
+            incoming().is_banned == existing().is_banned &&
+            incoming().email == existing().email &&
+            (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['last_seen', 'tutorial_completed', 'updatedAt']) &&
+                incoming().last_seen == request.time &&
+                incoming().points == existing().points &&
+                incoming().rank_title == existing().rank_title
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['points', 'rank_title', 'last_claimed_match_id', 'updatedAt']) &&
+                'last_claimed_match_id' in incoming() &&
+                isValidId(incoming().last_claimed_match_id) &&
+                get(/databases/$(database)/documents/matches/$(incoming().last_claimed_match_id)).data.status == 'FINISHED' &&
+                get(/databases/$(database)/documents/matches/$(incoming().last_claimed_match_id)/participants/$(uid)).data.points_applied == false &&
+                getAfter(/databases/$(database)/documents/matches/$(incoming().last_claimed_match_id)/participants/$(uid)).data.points_applied == true &&
+                incoming().points >= 0 &&
+                incoming().points <= existing().points + 100 &&
+                incoming().points >= existing().points - 100
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(uid) && request.auth.uid != uid;
+    }
+
+    // Public Non-PII Profiles (Lobby search, online presence, leaderboard)
+    match /public_profiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isValidPublicProfile(incoming(), uid)
+        && incoming().points == 0
+        && incoming().is_premium == (isBootstrappedAdminEmail() ? 1 : 0)
+        && incoming().is_banned == 0
+        && incoming().last_seen == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(uid));
+
+      allow update: if isSignedIn() && isValidId(uid) && isValidPublicProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['is_premium', 'is_banned', 'points', 'rank_title', 'updatedAt'])
+          ) ||
+          (
+            isOwner(uid) &&
+            incoming().is_premium == existing().is_premium &&
+            incoming().is_banned == existing().is_banned &&
+            incoming().username == existing().username &&
+            (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['last_seen', 'updatedAt']) &&
+                incoming().last_seen == request.time &&
+                incoming().points == existing().points &&
+                incoming().rank_title == existing().rank_title
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['points', 'rank_title', 'updatedAt']) &&
+                getAfter(/databases/$(database)/documents/users/$(uid)).data.points == incoming().points &&
+                getAfter(/databases/$(database)/documents/users/$(uid)).data.rank_title == incoming().rank_title
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(uid) && request.auth.uid != uid;
+    }
+
+    // Unique Username Reservations (single-document get allowed for username->email login resolution; listing disabled)
+    match /usernames/{username} {
+      allow get: if isValidHandle(username);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidHandle(username)
+        && isValidUsernameClaim(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (!('email' in incoming()) || incoming().email == request.auth.token.email);
+      allow update: if isSignedIn()
+        && isValidHandle(username)
+        && existing().uid == request.auth.uid
+        && isValidUsernameClaim(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email'])
+        && incoming().email == request.auth.token.email;
+      allow delete: if isValidId(username) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+    }
+
+    // Global Courtroom Settings (settings/global)
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && settingId == 'global';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'global'
+        && isValidSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Persistent Admin-Uploaded Audio Tracks
+    match /audio_tracks/{trackId} {
+      allow get: if isSignedIn() && isValidId(trackId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(trackId)
+        && isValidAudioTrackMeta(incoming(), trackId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(trackId);
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn()
+          && isValidId(trackId)
+          && isValidId(chunkId)
+          && exists(/databases/$(database)/documents/audio_tracks/$(trackId));
+        allow list: if isSignedIn()
+          && isValidId(trackId)
+          && exists(/databases/$(database)/documents/audio_tracks/$(trackId));
+        allow create: if isAdmin()
+          && isValidId(trackId)
+          && isValidId(chunkId)
+          && isValidAudioChunk(incoming())
+          && existsAfter(/databases/$(database)/documents/audio_tracks/$(trackId));
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(trackId) && isValidId(chunkId);
+      }
+    }
+
+    // Friendships
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId) && (resource == null || request.auth.uid in existing().users || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in existing().users || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(friendshipId)
+        && isNotBannedUser()
+        && isValidFriendship(incoming())
+        && incoming().requester_id == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(friendshipId)
+        && isNotBannedUser()
+        && isValidFriendship(incoming())
+        && existing().status == 'PENDING'
+        && incoming().status == 'ACCEPTED'
+        && request.auth.uid == existing().addressee_id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isSignedIn() && isValidId(friendshipId) && (request.auth.uid in existing().users || isAdmin());
+    }
+
+    // Match Invites
+    match /invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (resource == null || existing().sender_id == request.auth.uid || existing().receiver_id == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().sender_id == request.auth.uid || existing().receiver_id == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(inviteId)
+        && isNotBannedUser()
+        && isValidInvite(incoming())
+        && incoming().sender_id == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/matches/$(incoming().match_id));
+
+      allow update: if isSignedIn()
+        && isValidId(inviteId)
+        && isValidInvite(incoming())
+        && existing().status == 'PENDING'
+        && incoming().status in ['ACCEPTED', 'DECLINED']
+        && request.auth.uid == existing().receiver_id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isSignedIn() && isValidId(inviteId) && (existing().sender_id == request.auth.uid || existing().receiver_id == request.auth.uid || isAdmin());
+    }
+
+    // Exact 6-char room code lookup
+    match /room_codes/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(code)
+        && code.matches('^[A-Z0-9]{4,12}$')
+        && incoming().keys().hasAll(['match_id', 'host_user_id', 'createdAt'])
+        && incoming().keys().hasOnly(['match_id', 'host_user_id', 'createdAt'])
+        && isValidId(incoming().match_id)
+        && (incoming().host_user_id == request.auth.uid || isAdmin())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/matches/$(incoming().match_id));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(code);
+    }
+
+    // Courtroom Matches & Subcollections
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && (
+        resource == null ||
+        existing().is_public == true ||
+        existing().status == 'WAITING' ||
+        request.auth.uid in existing().participant_ids ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().is_public == true ||
+        request.auth.uid in existing().participant_ids ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(matchId)
+        && isNotBannedUser()
+        && isValidMatchRoom(incoming())
+        && incoming().status == 'WAITING'
+        && incoming().current_phase == 0
+        && incoming().phase_ends_at == null
+        && incoming().awaiting_turn_narration == false
+        && incoming().winner_team == ''
+        && incoming().ai_verdict == null
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().host_user_id == request.auth.uid &&
+            incoming().participant_ids == [request.auth.uid] &&
+            incoming().team_a_ids == [request.auth.uid] &&
+            incoming().team_b_ids.size() == 0 &&
+            existsAfter(/databases/$(database)/documents/matches/$(matchId)/participants/$(request.auth.uid))
+          ) ||
+          (
+            isAdmin() &&
+            'match_kind' in incoming() &&
+            incoming().match_kind == 'EVENT' &&
+            incoming().participant_ids.size() >= 2 &&
+            incoming().team_a_ids.size() >= 1 &&
+            incoming().team_b_ids.size() >= 1
+          )
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(matchId)
+        && isNotBannedUser()
+        && isValidMatchRoom(incoming())
+        && incoming().code == existing().code
+        && incoming().mode == existing().mode
+        && incoming().legal_branch == existing().legal_branch
+        && incoming().case_title == existing().case_title
+        && incoming().host_user_id == existing().host_user_id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'FINISHED' && existing().status != 'CANCELLED' && (
+              // Action 1: Join or switch team in WAITING
+              (
+                existing().status == 'WAITING' &&
+                incoming().status == 'WAITING' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['participant_ids', 'team_a_ids', 'team_b_ids', 'participant_count', 'updatedAt']) &&
+                request.auth.uid in incoming().participant_ids &&
+                existsAfter(/databases/$(database)/documents/matches/$(matchId)/participants/$(request.auth.uid))
+              ) ||
+              // Action 2: Host (or seated participant in EVENT / RANDOM) starts match -> Phase 1 (Untimed narrator)
+              (
+                existing().status == 'WAITING' &&
+                (
+                  request.auth.uid == existing().host_user_id ||
+                  (
+                    'match_kind' in existing() &&
+                    existing().match_kind in ['EVENT', 'RANDOM'] &&
+                    request.auth.uid in existing().participant_ids
+                  )
+                ) &&
+                incoming().status == 'ACTIVE' &&
+                incoming().current_phase == 1 &&
+                incoming().phase_ends_at == null &&
+                incoming().awaiting_turn_narration == false &&
+                existing().team_a_ids.size() >= 1 &&
+                existing().team_b_ids.size() >= 1 &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'current_phase', 'current_turn_team', 'turn_step', 'phase_ends_at', 'awaiting_turn_narration', 'updatedAt'])
+              ) ||
+              // Action 3: Advance from Phase 1 Narrator -> Phase 2 Opening (timed)
+              (
+                existing().status == 'ACTIVE' &&
+                existing().current_phase == 1 &&
+                request.auth.uid in existing().participant_ids &&
+                incoming().status == 'ACTIVE' &&
+                incoming().current_phase == 2 &&
+                incoming().current_turn_team == 'A' &&
+                incoming().turn_step == 0 &&
+                incoming().phase_ends_at is int &&
+                incoming().awaiting_turn_narration == false &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['current_phase', 'current_turn_team', 'turn_step', 'phase_ends_at', 'awaiting_turn_narration', 'narration_message_id', 'narration_speaker_name', 'narration_team', 'narration_text', 'narration_duration_sec', 'updatedAt'])
+              ) ||
+              // Action 4: Submit argument / timeout -> Enter awaiting_turn_narration OR DELIBERATING -> FINISHED
+              (
+                existing().status in ['ACTIVE', 'DELIBERATING'] &&
+                existing().current_phase >= 2 &&
+                request.auth.uid in existing().participant_ids &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'current_phase', 'current_turn_team', 'turn_step', 'phase_ends_at',
+                  'awaiting_turn_narration', 'narration_message_id', 'narration_speaker_name',
+                  'narration_team', 'narration_text', 'narration_duration_sec',
+                  'judge_question', 'winner_team', 'ai_verdict', 'updatedAt'
+                ])
+              ) ||
+              // Action 5: Finish turn narration -> Start countdown timer for receiving team
+              (
+                existing().status == 'ACTIVE' &&
+                existing().awaiting_turn_narration == true &&
+                request.auth.uid in existing().participant_ids &&
+                incoming().status == 'ACTIVE' &&
+                incoming().awaiting_turn_narration == false &&
+                incoming().phase_ends_at is int &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['awaiting_turn_narration', 'phase_ends_at', 'updatedAt'])
+              ) ||
+              // Action 6: Time extension skill (+20s)
+              (
+                existing().status == 'ACTIVE' &&
+                existing().awaiting_turn_narration == false &&
+                existing().phase_ends_at is int &&
+                request.auth.uid in existing().participant_ids &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['phase_ends_at', 'updatedAt']) &&
+                incoming().phase_ends_at is int &&
+                incoming().phase_ends_at <= existing().phase_ends_at + 25000
+              ) ||
+              // Action 7: Cancel room if participant backs out (standard/random matches)
+              (
+                existing().status in ['WAITING', 'ACTIVE'] &&
+                (!('match_kind' in existing()) || existing().match_kind != 'EVENT') &&
+                request.auth.uid in existing().participant_ids &&
+                incoming().status == 'CANCELLED' &&
+                incoming().is_public == false &&
+                incoming().phase_ends_at == null &&
+                incoming().awaiting_turn_narration == false &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'is_public', 'phase_ends_at', 'awaiting_turn_narration', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(matchId);
+
+      // Subcollection: Match Participants (Master Gate via parent match)
+      match /participants/{uid} {
+        allow get: if isSignedIn() && isValidId(matchId) && isValidId(uid) && (
+          isAdmin() ||
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participant_ids ||
+          get(/databases/$(database)/documents/matches/$(matchId)).data.is_public == true ||
+          get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'WAITING'
+        );
+        allow list: if isSignedIn() && isValidId(matchId) && (
+          isAdmin() ||
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participant_ids ||
+          get(/databases/$(database)/documents/matches/$(matchId)).data.is_public == true ||
+          get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'WAITING'
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(matchId)
+          && isValidId(uid)
+          && (isOwner(uid) || isAdmin())
+          && isNotBannedUser()
+          && isValidMatchParticipant(incoming(), uid, matchId)
+          && incoming().skills_used == 0
+          && incoming().points_delta == 0
+          && incoming().points_applied == false
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().last_seen == request.time
+          && existsAfter(/databases/$(database)/documents/matches/$(matchId));
+
+        allow update: if isSignedIn()
+          && isValidId(matchId)
+          && isValidId(uid)
+          && isValidMatchParticipant(incoming(), uid, matchId)
+          && incoming().uid == existing().uid
+          && incoming().match_id == existing().match_id
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              // Participant switches team in WAITING or uses tactical skill or claims own finished points
+              isOwner(uid) && (
+                (
+                  get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'WAITING' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['team', 'role_label', 'updatedAt'])
+                ) ||
+                (
+                  get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'ACTIVE' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['skills_used', 'updatedAt']) &&
+                  incoming().skills_used == existing().skills_used + 1
+                ) ||
+                (
+                  get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'FINISHED' &&
+                  existing().points_applied == false &&
+                  incoming().points_applied == true &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['points_applied', 'points_delta', 'points', 'rank_title', 'updatedAt'])
+                )
+              )
+            ) ||
+            (
+              // Match participant writes points_delta onto participants during verdict finalization
+              request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participant_ids &&
+              getAfter(/databases/$(database)/documents/matches/$(matchId)).data.status == 'FINISHED' &&
+              existing().points_applied == false &&
+              incoming().points_applied == false &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['points_delta', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isAdmin() && isValidId(matchId) && isValidId(uid);
+      }
+
+      // Subcollection: Match Messages (Master Gate via parent match)
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(matchId) && isValidId(msgId) && (
+          isAdmin() ||
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participant_ids
+        );
+        allow list: if isSignedIn() && isValidId(matchId) && (
+          isAdmin() ||
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participant_ids
+        );
+
+        allow create: if isSignedIn()
+          && isValidId(matchId)
+          && isValidId(msgId)
+          && isNotBannedUser()
+          && isValidMatchMessage(incoming(), matchId)
+          && incoming().createdAt == request.time
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participant_ids
+          && get(/databases/$(database)/documents/matches/$(matchId)).data.status == 'ACTIVE'
+          && (
+            incoming().team == 'JUDGE' ||
+            incoming().user_id == request.auth.uid
+          );
+
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(matchId) && isValidId(msgId);
+      }
+    }
+
+    // Immediate Real-Time Notifications (Users & Admin)
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (
+        resource == null ||
+        existing().recipient_id == request.auth.uid ||
+        (existing().recipient_id == 'ADMIN' && isAdmin()) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().recipient_id == request.auth.uid ||
+        (existing().recipient_id == 'ADMIN' && isAdmin())
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(notifId)
+        && isNotBannedUser()
+        && isValidNotification(incoming())
+        && incoming().read == false
+        && incoming().createdAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(notifId)
+        && (existing().recipient_id == request.auth.uid || (existing().recipient_id == 'ADMIN' && isAdmin()))
+        && isValidNotification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read == true;
+
+      allow delete: if isSignedIn() && isValidId(notifId) && (
+        existing().recipient_id == request.auth.uid ||
+        (existing().recipient_id == 'ADMIN' && isAdmin()) ||
+        isAdmin()
+      );
+    }
+
+    // Random Matchmaking Queue
+    match /matchmaking_queue/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if isSignedIn() && existing().status == 'WAITING';
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && isOwner(uid)
+        && isNotBannedUser()
+        && isValidMatchmakingTicket(incoming(), uid)
+        && incoming().status == 'WAITING'
+        && incoming().match_id == ''
+        && incoming().match_code == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isNotBannedUser()
+        && isValidMatchmakingTicket(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwner(uid) ||
+          (
+            existing().status == 'WAITING' &&
+            incoming().status == 'MATCHED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'match_id', 'match_code', 'updatedAt']) &&
+            isValidId(incoming().match_id) &&
+            exists(/databases/$(database)/documents/matches/$(incoming().match_id))
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // Special Elimination Events & Strategic AI Brackets
+    match /special_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (
+        resource == null ||
+        existing().is_active == true ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (existing().is_active == true || isAdmin());
+
+      allow create: if isAdmin()
+        && isValidId(eventId)
+        && isValidSpecialEvent(incoming(), eventId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(eventId)
+        && isValidSpecialEvent(incoming(), eventId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(eventId);
+
+      match /registrations/{uid} {
+        allow get, list: if isSignedIn() && isValidId(eventId);
+
+        allow create: if isSignedIn()
+          && isValidId(eventId)
+          && isValidId(uid)
+          && isNotBannedUser()
+          && isValidEventRegistration(incoming(), uid)
+          && incoming().requestedAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/special_events/$(eventId))
+          && (
+            isAdmin() ||
+            (isOwner(uid) && incoming().status == 'PENDING')
+          );
+
+        allow update: if isSignedIn()
+          && isValidId(eventId)
+          && isValidId(uid)
+          && isValidEventRegistration(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().requestedAt == existing().requestedAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              isOwner(uid) &&
+              existing().status == 'REJECTED' &&
+              incoming().status == 'PENDING' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isAdmin() && isValidId(eventId) && isValidId(uid);
+      }
+
+      match /brackets/{bracketId} {
+        allow get, list: if isSignedIn() && isValidId(eventId);
+
+        allow create: if isAdmin()
+          && isValidId(eventId)
+          && isValidId(bracketId)
+          && isValidEventBracket(incoming(), eventId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/special_events/$(eventId));
+
+        allow update: if isSignedIn()
+          && isValidId(eventId)
+          && isValidId(bracketId)
+          && isValidEventBracket(incoming(), eventId)
+          && incoming().id == existing().id
+          && incoming().event_id == existing().event_id
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              existing().status == 'READY' &&
+              incoming().status == 'FINISHED' &&
+              isValidId(existing().match_id) &&
+              (request.auth.uid == existing().player_a_uid || request.auth.uid == existing().player_b_uid) &&
+              get(/databases/$(database)/documents/matches/$(existing().match_id)).data.status == 'FINISHED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['winner_uid', 'winner_username', 'status', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isAdmin() && isValidId(eventId) && isValidId(bracketId);
+      }
+    }
+
+    // User Complaints & Suggestions (/feedback)
+    match /feedback/{feedbackId} {
+      allow get: if isSignedIn() && isValidId(feedbackId) && (
+        resource == null ||
+        existing().uid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().uid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(feedbackId)
+        && isNotBannedUser()
+        && isValidFeedback(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().admin_note == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'admin_note', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // Admin Broadcast Announcements (/announcements)
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().sent_by == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+  }
+}

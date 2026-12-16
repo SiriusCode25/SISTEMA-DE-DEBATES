@@ -89,13 +89,13 @@ export function OnboardingTourModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3 sm:p-4"
     >
-      <div className="w-full max-w-2xl rounded-xl border border-slate-700/80 bg-[#0e1422] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Award className="h-5 w-5 text-[#d4af37]" aria-hidden="true" />
-            <span className="text-xs font-semibold tracking-wider text-[#d4af37]">
+      <div className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-xl border border-slate-700/80 bg-[#0e1422] shadow-2xl">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Award className="h-5 w-5 text-[#d4af37] shrink-0" aria-hidden="true" />
+            <span className="text-[11px] sm:text-xs font-semibold tracking-wider text-[#d4af37] truncate">
               GUÍA DEL TRIBUNAL · PASO {stepIdx + 1} DE {TOUR_STEPS.length}
             </span>
           </div>
@@ -104,19 +104,19 @@ export function OnboardingTourModal({
               type="button"
               onClick={onClose}
               aria-label="Cerrar guía del juego"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <div className="p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-start gap-5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]">
-              <Icon className="h-7 w-7" aria-hidden="true" />
+        <div className="p-5 sm:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5">
+            <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-xl border border-[#d4af37]/30 bg-[#d4af37]/10 text-[#d4af37]">
+              <Icon className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
             </div>
-            <div className="space-y-3">
+            <div className="min-w-0 space-y-3">
               <div>
                 <h2
                   id="onboarding-title"
@@ -143,8 +143,8 @@ export function OnboardingTourModal({
             </div>
           </div>
 
-          <div className="mt-8 flex items-center justify-between border-t border-slate-800 pt-5">
-            <div className="flex items-center gap-2">
+          <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-800 pt-5">
+            <div className="flex items-center justify-center sm:justify-start gap-2">
               {TOUR_STEPS.map((s, idx) => (
                 <button
                   key={s.title}
@@ -158,12 +158,12 @@ export function OnboardingTourModal({
               ))}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
               {stepIdx > 0 && (
                 <button
                   type="button"
                   onClick={() => setStepIdx((i) => i - 1)}
-                  className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                  className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
                 >
                   Anterior
                 </button>
@@ -172,7 +172,7 @@ export function OnboardingTourModal({
                 <button
                   type="button"
                   onClick={() => setStepIdx((i) => i + 1)}
-                  className="rounded-lg bg-[#d4af37] px-5 py-2 text-xs font-bold text-[#090d16] hover:bg-[#e5c453] transition-colors cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-initial rounded-lg bg-[#d4af37] px-5 py-2 text-xs font-bold text-[#090d16] hover:bg-[#e5c453] transition-colors cursor-pointer"
                 >
                   Siguiente
                 </button>
@@ -181,7 +181,7 @@ export function OnboardingTourModal({
                   type="button"
                   disabled={saving}
                   onClick={handleFinish}
-                  className="rounded-lg bg-[#d4af37] px-5 py-2 text-xs font-bold text-[#090d16] hover:bg-[#e5c453] disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+                  className="flex-1 sm:flex-initial rounded-lg bg-[#d4af37] px-5 py-2 text-xs font-bold text-[#090d16] hover:bg-[#e5c453] disabled:opacity-60 transition-colors cursor-pointer text-center"
                 >
                   {saving ? 'Guardando...' : 'Entendido, entrar al Tribunal'}
                 </button>

@@ -4,12 +4,9 @@ import path from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { initDatabase } from './server/db';
 import { apiRouter } from './server/routes';
 
 async function startServer() {
-  initDatabase();
-
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));

@@ -1,0 +1,523 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account record including full name, email and administrative role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "full_name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone_number": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "points": { "type": "integer" },
+        "rank_title": { "type": "string", "maxLength": 64 },
+        "is_premium": { "type": "integer" },
+        "is_banned": { "type": "integer" },
+        "tutorial_completed": { "type": "integer" },
+        "last_seen": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "email", "role", "points", "rank_title", "is_premium", "is_banned", "tutorial_completed", "last_seen", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII litigant profile for lobby search, leaderboard, and online presence.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "points": { "type": "integer" },
+        "rank_title": { "type": "string", "maxLength": 64 },
+        "is_premium": { "type": "integer" },
+        "is_banned": { "type": "integer" },
+        "last_seen": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "points", "rank_title", "is_premium", "is_banned", "last_seen", "updatedAt"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique handle reservation mapping normalized @username to uid and login email.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "RoomCode": {
+      "title": "RoomCode",
+      "description": "Exact room code lookup mapping 6-character code to match_id.",
+      "type": "object",
+      "properties": {
+        "match_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "host_user_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["match_id", "host_user_id", "createdAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit administrative grant document keyed by uid.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "GameSettings": {
+      "title": "GameSettings",
+      "description": "Global courtroom timing, scoring, WhatsApp contact, and stage music configuration.",
+      "type": "object",
+      "properties": {
+        "intro_sec": { "type": "integer" },
+        "opening_sec": { "type": "integer" },
+        "debate_sec": { "type": "integer" },
+        "judge_q_sec": { "type": "integer" },
+        "closing_sec": { "type": "integer" },
+        "points_win": { "type": "integer" },
+        "points_loss": { "type": "integer" },
+        "whatsapp_phone": { "type": "string", "maxLength": 24, "pattern": "^[0-9]+$" },
+        "whatsapp_group_url": { "type": "string", "maxLength": 300 },
+        "judge_strictness": { "type": "string", "enum": ["MODERADO", "ALTO", "IMPLACABLE"] },
+        "music_enabled": { "type": "integer" },
+        "music_narration_id": { "type": "string", "maxLength": 128 },
+        "music_narration_name": { "type": "string", "maxLength": 160 },
+        "music_narration_mime": { "type": "string", "maxLength": 64 },
+        "music_narration_chunks": { "type": "integer" },
+        "music_debate_id": { "type": "string", "maxLength": 128 },
+        "music_debate_name": { "type": "string", "maxLength": 160 },
+        "music_debate_mime": { "type": "string", "maxLength": 64 },
+        "music_debate_chunks": { "type": "integer" },
+        "music_verdict_id": { "type": "string", "maxLength": 128 },
+        "music_verdict_name": { "type": "string", "maxLength": 160 },
+        "music_verdict_mime": { "type": "string", "maxLength": 64 },
+        "music_verdict_chunks": { "type": "integer" },
+        "music_vol_narration": { "type": "integer" },
+        "music_vol_debate": { "type": "integer" },
+        "music_vol_verdict": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "intro_sec",
+        "opening_sec",
+        "debate_sec",
+        "judge_q_sec",
+        "closing_sec",
+        "points_win",
+        "points_loss",
+        "whatsapp_phone",
+        "judge_strictness",
+        "music_enabled",
+        "music_narration_id",
+        "music_narration_name",
+        "music_narration_mime",
+        "music_narration_chunks",
+        "music_debate_id",
+        "music_debate_name",
+        "music_debate_mime",
+        "music_debate_chunks",
+        "music_verdict_id",
+        "music_verdict_name",
+        "music_verdict_mime",
+        "music_verdict_chunks",
+        "music_vol_narration",
+        "music_vol_debate",
+        "music_vol_verdict",
+        "updatedAt"
+      ]
+    },
+    "AudioTrackMeta": {
+      "title": "AudioTrackMeta",
+      "description": "Metadata document for an admin-uploaded courtroom stage audio track.",
+      "type": "object",
+      "properties": {
+        "trackId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "stage": { "type": "string", "enum": ["narration", "debate", "verdict"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "mime": { "type": "string", "maxLength": 64 },
+        "chunkCount": { "type": "integer" },
+        "byteLength": { "type": "integer" },
+        "uploadedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trackId", "stage", "name", "mime", "chunkCount", "byteLength", "uploadedBy", "createdAt"]
+    },
+    "AudioTrackChunk": {
+      "title": "AudioTrackChunk",
+      "description": "Base64-encoded binary slice of a courtroom stage audio track.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer" },
+        "data": { "type": "string", "maxLength": 700000 },
+        "uploadedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" }
+      },
+      "required": ["index", "data", "uploadedBy"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Bidirectional friendship or pending request between two litigants.",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array" },
+        "requester_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "requester_username": { "type": "string", "maxLength": 24 },
+        "addressee_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "addressee_username": { "type": "string", "maxLength": 24 },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["users", "requester_id", "requester_username", "addressee_id", "addressee_username", "status", "createdAt", "updatedAt"]
+    },
+    "MatchInvite": {
+      "title": "MatchInvite",
+      "description": "Direct challenge invite from one litigant to another for a match.",
+      "type": "object",
+      "properties": {
+        "match_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "match_code": { "type": "string", "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "mode": { "type": "string", "enum": ["1v1", "2v2"] },
+        "legal_branch": { "type": "string", "maxLength": 40 },
+        "case_title": { "type": "string", "maxLength": 240 },
+        "sender_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "sender_username": { "type": "string", "maxLength": 24 },
+        "sender_rank": { "type": "string", "maxLength": 64 },
+        "receiver_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "team": { "type": "string", "enum": ["A", "B"] },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["match_id", "match_code", "mode", "legal_branch", "case_title", "sender_id", "sender_username", "sender_rank", "receiver_id", "team", "status", "createdAt", "updatedAt"]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Real-time multiplayer courtroom match room state including case dossier, turn narration gating, and AI verdict.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 12, "pattern": "^[A-Z0-9]+$" },
+        "mode": { "type": "string", "enum": ["1v1", "2v2"] },
+        "legal_branch": { "type": "string", "maxLength": 40 },
+        "case_title": { "type": "string", "maxLength": 240 },
+        "case_data": { "type": "object" },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE", "DELIBERATING", "FINISHED", "CANCELLED"] },
+        "current_phase": { "type": "integer" },
+        "current_turn_team": { "type": "string", "enum": ["A", "B", "ALL"] },
+        "turn_step": { "type": "integer" },
+        "phase_ends_at": { "type": "integer" },
+        "awaiting_turn_narration": { "type": "boolean" },
+        "narration_message_id": { "type": "string", "maxLength": 128 },
+        "narration_speaker_name": { "type": "string", "maxLength": 40 },
+        "narration_team": { "type": "string", "enum": ["A", "B", "JUDGE", ""] },
+        "narration_text": { "type": "string", "maxLength": 4500 },
+        "narration_duration_sec": { "type": "integer" },
+        "winner_team": { "type": "string", "enum": ["A", "B", "DRAW", ""] },
+        "ai_verdict": { "type": "object" },
+        "judge_question": { "type": "string", "maxLength": 1000 },
+        "is_public": { "type": "boolean" },
+        "host_user_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "host_username": { "type": "string", "maxLength": 24 },
+        "host_rank": { "type": "string", "maxLength": 64 },
+        "host_points": { "type": "integer" },
+        "participant_ids": { "type": "array" },
+        "team_a_ids": { "type": "array" },
+        "team_b_ids": { "type": "array" },
+        "participant_count": { "type": "integer" },
+        "match_kind": { "type": "string", "enum": ["STANDARD", "RANDOM", "EVENT"] },
+        "event_id": { "type": "string", "maxLength": 128 },
+        "event_round": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "mode",
+        "legal_branch",
+        "case_title",
+        "case_data",
+        "status",
+        "current_phase",
+        "current_turn_team",
+        "turn_step",
+        "phase_ends_at",
+        "awaiting_turn_narration",
+        "narration_message_id",
+        "narration_speaker_name",
+        "narration_team",
+        "narration_text",
+        "narration_duration_sec",
+        "winner_team",
+        "judge_question",
+        "is_public",
+        "host_user_id",
+        "host_username",
+        "host_rank",
+        "host_points",
+        "participant_ids",
+        "team_a_ids",
+        "team_b_ids",
+        "participant_count",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchParticipantDoc": {
+      "title": "MatchParticipantDoc",
+      "description": "Participant membership and score status inside a match.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "match_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "username": { "type": "string", "maxLength": 24 },
+        "team": { "type": "string", "enum": ["A", "B"] },
+        "role_label": { "type": "string", "maxLength": 64 },
+        "skills_used": { "type": "integer" },
+        "points_delta": { "type": "integer" },
+        "points_applied": { "type": "boolean" },
+        "points": { "type": "integer" },
+        "rank_title": { "type": "string", "maxLength": 64 },
+        "is_premium": { "type": "integer" },
+        "last_seen": { "type": "string", "maxLength": 40 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "match_id", "username", "team", "role_label", "skills_used", "points_delta", "points_applied", "points", "rank_title", "is_premium", "last_seen", "joinedAt", "updatedAt"]
+    },
+    "MatchMessageDoc": {
+      "title": "MatchMessageDoc",
+      "description": "Argument or judge intervention message within a match room.",
+      "type": "object",
+      "properties": {
+        "match_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "user_id": { "type": "string", "maxLength": 128 },
+        "sender_name": { "type": "string", "maxLength": 40 },
+        "team": { "type": "string", "enum": ["A", "B", "JUDGE"] },
+        "phase": { "type": "integer" },
+        "content": { "type": "string", "maxLength": 3500 },
+        "was_cut_off": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["match_id", "user_id", "sender_name", "team", "phase", "content", "was_cut_off", "createdAt"]
+    },
+    "NotificationDoc": {
+      "title": "NotificationDoc",
+      "description": "Real-time notification record for users or administrators.",
+      "type": "object",
+      "properties": {
+        "recipient_id": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "maxLength": 48 },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 600 },
+        "link": { "type": "string", "maxLength": 160 },
+        "read": { "type": "boolean" },
+        "actor_username": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipient_id", "kind", "title", "body", "link", "read", "actor_username", "createdAt"]
+    },
+    "MatchmakingTicket": {
+      "title": "MatchmakingTicket",
+      "description": "Live random matchmaking queue ticket per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "rank_title": { "type": "string", "maxLength": 64 },
+        "points": { "type": "integer" },
+        "is_premium": { "type": "integer" },
+        "mode": { "type": "string", "enum": ["1v1", "2v2"] },
+        "legal_branch": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["WAITING", "MATCHED", "CANCELLED"] },
+        "match_id": { "type": "string", "maxLength": 128 },
+        "match_code": { "type": "string", "maxLength": 12 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "rank_title", "points", "is_premium", "mode", "legal_branch", "status", "match_id", "match_code", "createdAt", "updatedAt"]
+    },
+    "SpecialEvent": {
+      "title": "SpecialEvent",
+      "description": "Admin-managed special elimination tournament with AI high-stakes case and strategic matchups.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "legal_branch": { "type": "string", "maxLength": 40 },
+        "complexity": { "type": "string", "enum": ["ALTO IMPACTO", "CRISIS CONSTITUCIONAL", "SUPREMO"] },
+        "prize_description": { "type": "string", "maxLength": 500 },
+        "case_data": { "type": "object" },
+        "is_active": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["REGISTRATION", "IN_PROGRESS", "FINISHED", "CANCELLED"] },
+        "cancel_reason": { "type": "string", "maxLength": 300 },
+        "current_round": { "type": "integer" },
+        "champion_uid": { "type": "string", "maxLength": 128 },
+        "champion_username": { "type": "string", "maxLength": 24 },
+        "ai_strategy_note": { "type": "string", "maxLength": 1000 },
+        "created_by": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "legal_branch", "complexity", "prize_description", "case_data", "is_active", "status", "current_round", "champion_uid", "champion_username", "ai_strategy_note", "created_by", "createdAt", "updatedAt"]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "Participant enrollment and admin WhatsApp approval status for a special event.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "rank_title": { "type": "string", "maxLength": 64 },
+        "points": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "ELIMINATED", "CHAMPION"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "rank_title", "points", "status", "note", "requestedAt", "updatedAt"]
+    },
+    "EventBracketMatch": {
+      "title": "EventBracketMatch",
+      "description": "Elimination tournament matchup node created by AI strategic pairing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "event_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "round": { "type": "integer" },
+        "slot": { "type": "integer" },
+        "round_label": { "type": "string", "maxLength": 64 },
+        "match_id": { "type": "string", "maxLength": 128 },
+        "match_code": { "type": "string", "maxLength": 12 },
+        "player_a_uid": { "type": "string", "maxLength": 128 },
+        "player_a_username": { "type": "string", "maxLength": 40 },
+        "player_b_uid": { "type": "string", "maxLength": 128 },
+        "player_b_username": { "type": "string", "maxLength": 40 },
+        "winner_uid": { "type": "string", "maxLength": 128 },
+        "winner_username": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["PENDING", "READY", "FINISHED", "BYE"] },
+        "strategy_reason": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "event_id", "round", "slot", "round_label", "match_id", "match_code", "player_a_uid", "player_a_username", "player_b_uid", "player_b_username", "winner_uid", "winner_username", "status", "strategy_reason", "updatedAt"]
+    },
+    "FeedbackDoc": {
+      "title": "FeedbackDoc",
+      "description": "User complaint or suggestion submitted to administration.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "full_name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["QUEJA", "SUGERENCIA"] },
+        "subject": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["PENDING", "REVIEWED"] },
+        "admin_note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "full_name", "category", "subject", "message", "status", "admin_note", "createdAt", "updatedAt"]
+    },
+    "AnnouncementDoc": {
+      "title": "AnnouncementDoc",
+      "description": "Official admin announcement broadcast to all registered users.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 600 },
+        "sent_by": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_-]+$" },
+        "recipient_count": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "sent_by", "recipient_count", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account documents including role and email."
+    },
+    "/public_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public non-PII profiles for player search, online presence, and leaderboard."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique handle mapping to prevent duplicate usernames."
+    },
+    "/room_codes/{code}": {
+      "schema": { "$ref": "#/entities/RoomCode" },
+      "description": "Exact 6-character room code lookup for joining matches."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Administrative privilege documents."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GameSettings" },
+      "description": "Global courtroom settings document at /settings/global."
+    },
+    "/audio_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/AudioTrackMeta" },
+      "description": "Admin-uploaded background music metadata."
+    },
+    "/audio_tracks/{trackId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioTrackChunk" },
+      "description": "Base64 audio chunks belonging to an uploaded music track."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friendships and pending requests between two users."
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/MatchInvite" },
+      "description": "Match challenge invitations."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Multiplayer courtroom match rooms."
+    },
+    "/matches/{matchId}/participants/{uid}": {
+      "schema": { "$ref": "#/entities/MatchParticipantDoc" },
+      "description": "Participants belonging to a match room."
+    },
+    "/matches/{matchId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/MatchMessageDoc" },
+      "description": "Debate transcript messages belonging to a match room."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationDoc" },
+      "description": "Real-time notifications for users and administrators."
+    },
+    "/matchmaking_queue/{uid}": {
+      "schema": { "$ref": "#/entities/MatchmakingTicket" },
+      "description": "Random matchmaking queue tickets per user."
+    },
+    "/special_events/{eventId}": {
+      "schema": { "$ref": "#/entities/SpecialEvent" },
+      "description": "Admin-configured special elimination tournament events."
+    },
+    "/special_events/{eventId}/registrations/{uid}": {
+      "schema": { "$ref": "#/entities/EventRegistration" },
+      "description": "Participant enrollments and admin access grants for a special event."
+    },
+    "/special_events/{eventId}/brackets/{bracketId}": {
+      "schema": { "$ref": "#/entities/EventBracketMatch" },
+      "description": "Strategic AI elimination bracket nodes for a special event."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackDoc" },
+      "description": "User complaints and suggestions delivered to administrators."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementDoc" },
+      "description": "Official broadcast announcements sent by administrators."
+    }
+  }
+}

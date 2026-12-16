@@ -1,3 +1,5 @@
+import { auth } from './firebase';
+
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -16,6 +18,12 @@ export async function apiRequest<T>(url: string, options: RequestInit = {}): Pro
   headers.set('X-Requested-With', 'XMLHttpRequest');
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
+  }
+
+  const currentUser = auth.currentUser;
+  if (currentUser && !headers.has('Authorization')) {
+    const token = await currentUser.getIdToken();
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   const res = await fetch(url, {

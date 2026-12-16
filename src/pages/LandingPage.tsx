@@ -11,39 +11,39 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-slate-800/80">
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 lg:grid-cols-12 items-stretch gap-8 px-4 py-12 sm:px-8 lg:py-20">
-          <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
+          <div className="lg:col-span-6 min-w-0 flex flex-col justify-center space-y-6">
             <p className="text-xs font-semibold tracking-wider text-[#d4af37]">
               Simulador Multijugador de Litigación Oral · Perú
             </p>
             <h1
-              className="font-judicial text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.06] text-white"
+              className="font-judicial text-3xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] text-white"
               style={{ textWrap: 'balance' }}
             >
               Defiende tu postura ante el Tribunal Digital del Perú
             </h1>
-            <p className="max-w-xl text-base leading-relaxed text-slate-300">
+            <p className="max-w-xl text-sm sm:text-base leading-relaxed text-slate-300">
               Enfréntate en juicios orales en tiempo real 1v1 o 2v2 sobre casos inéditos de derecho peruano. Dicta por voz en vivo, resiste el reloj implacable y recibe un fallo motivado del Juez Supremo con Inteligencia Artificial.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigate('/register')}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#d4af37] px-6 py-3 text-sm font-bold text-[#090d16] hover:bg-[#e5c453] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#d4af37] px-6 py-3 text-sm font-bold text-[#090d16] hover:bg-[#e5c453] transition-colors cursor-pointer"
               >
                 <span>Ingresar al Estrado</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="rounded-lg border border-slate-700 bg-slate-900/70 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-[#d4af37]/60 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex w-full sm:w-auto items-center justify-center rounded-lg border border-slate-700 bg-slate-900/70 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-[#d4af37]/60 hover:text-white transition-colors cursor-pointer"
               >
-                Ya tengo cuenta
+                Ingresar con Google
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-xs text-slate-400">
               <span>5 Fases Procesales</span>
               <span aria-hidden="true">·</span>
               <span>Voz en Vivo es-PE</span>
@@ -54,8 +54,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="relative h-72 sm:h-96 lg:h-full min-h-[380px] overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+          <div className="lg:col-span-6 min-w-0">
+            <div className="relative h-64 sm:h-80 lg:h-full lg:min-h-[380px] overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
               <img
                 src="/src/assets/images/hero_courtroom_lima_1797299863245.jpg"
                 alt="Sala solemne del Tribunal Digital Jurídico en Perú"
@@ -137,8 +137,8 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
       {/* Branches & Ranks */}
       <section id="ramas" className="py-16">
-        <div className="mx-auto max-w-[1440px] grid grid-cols-1 lg:grid-cols-12 gap-10 px-4 sm:px-8">
-          <div className="lg:col-span-7 space-y-6">
+        <div className="mx-auto max-w-[1440px] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 px-4 sm:px-8">
+          <div className="lg:col-span-7 min-w-0 space-y-6">
             <div>
               <h2 className="font-judicial text-3xl font-bold text-white">
                 Cinco Ramas Jurídicas y Casos Irrepetibles
@@ -185,7 +185,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             </div>
           </div>
 
-          <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#0f1626] p-6 sm:p-8 flex flex-col justify-between space-y-6">
+          <div className="lg:col-span-5 min-w-0 rounded-xl border border-slate-800 bg-[#0f1626] p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div>
               <h3 className="font-judicial text-2xl font-bold text-white">
                 Escalafón Judicial
@@ -199,10 +199,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               {RANK_TIERS.map((tier) => (
                 <div
                   key={tier.title}
-                  className="flex items-center justify-between py-3 text-sm"
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
                 >
-                  <span className="font-medium text-slate-100">{tier.title}</span>
-                  <span className="font-mono text-xs text-[#d4af37] tabular-nums">
+                  <span className="font-medium text-slate-100 min-w-0">{tier.title}</span>
+                  <span className="font-mono text-xs text-[#d4af37] tabular-nums shrink-0 whitespace-nowrap">
                     {tier.max === Infinity ? `${tier.min}+ pts` : `${tier.min} – ${tier.max} pts`}
                   </span>
                 </div>

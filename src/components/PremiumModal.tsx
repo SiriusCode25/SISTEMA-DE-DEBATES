@@ -23,25 +23,27 @@ export function PremiumModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="premium-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-3 sm:p-4"
     >
-      <div className="w-full max-w-xl rounded-xl border border-[#d4af37]/40 bg-[#0d1321] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-          <div className="flex items-center gap-2.5 text-[#d4af37]">
-            <Crown className="h-5 w-5" aria-hidden="true" />
-            <span className="text-xs font-bold tracking-wider">MEMBRESÍA LITIGANTE PREMIUM</span>
+      <div className="w-full max-w-xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-xl border border-[#d4af37]/40 bg-[#0d1321] shadow-2xl">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center gap-2 text-[#d4af37] min-w-0">
+            <Crown className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] sm:text-xs font-bold tracking-wider truncate">
+              MEMBRESÍA LITIGANTE PREMIUM
+            </span>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar ventana Premium"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-6 sm:p-8 space-y-6">
+        <div className="p-5 sm:p-8 space-y-5 sm:space-y-6">
           <div>
             <h2
               id="premium-modal-title"
@@ -98,7 +100,7 @@ export function PremiumModal({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <button
               type="button"
               onClick={onClose}
@@ -110,10 +112,10 @@ export function PremiumModal({
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#d4af37] px-5 py-2.5 text-xs font-bold text-[#090d16] hover:bg-[#e5c453] transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#d4af37] px-5 py-2.5 text-center text-xs font-bold text-[#090d16] hover:bg-[#e5c453] transition-colors break-words"
             >
               <span>Desbloquear por WhatsApp (@{username})</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </a>
           </div>
         </div>

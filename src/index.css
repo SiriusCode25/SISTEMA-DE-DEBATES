@@ -7,6 +7,18 @@
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #090d16;
@@ -16,6 +28,11 @@
 
   h1, h2, .font-judicial {
     font-family: var(--font-display);
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
   }
 }
 

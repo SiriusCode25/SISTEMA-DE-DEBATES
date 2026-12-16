@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { OnboardingTourModal } from './components/OnboardingTourModal';
 import { PremiumModal } from './components/PremiumModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { apiRequest } from './lib/api';
+import { markTutorialCompleted } from './lib/store';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { EventsPage } from './pages/EventsPage';
 import { LandingPage } from './pages/LandingPage';
 import { MatchRoomPage } from './pages/MatchRoomPage';
-import type { UserProfile } from './types';
 
 function AppShell() {
-  const { user, whatsappPhone, loading, setUser } = useAuth();
+  const { user, needsUsername, whatsappPhone, loading, setUser } = useAuth();
   const [path, setPath] = useState<string>(() => window.location.pathname || '/');
   const [guideOpen, setGuideOpen] = useState(false);
   const [premiumOpen, setPremiumOpen] = useState(false);
@@ -38,14 +39,22 @@ function AppShell() {
     if (loading) return;
     const isAuthRoute = path === '/login' || path === '/register';
     const isProtectedRoute =
-      path === '/dashboard' || path === '/admin' || path.startsWith('/match/');
+      path === '/dashboard' ||
+      path === '/events' ||
+      path === '/admin' ||
+      path.startsWith('/match/');
+
+    if (needsUsername && path !== '/register' && path !== '/login') {
+      navigate('/register');
+      return;
+    }
 
     if (user && (path === '/' || isAuthRoute)) {
       navigate('/dashboard');
-    } else if (!user && isProtectedRoute) {
+    } else if (!user && !needsUsername && isProtectedRoute) {
       navigate('/login');
     }
-  }, [loading, navigate, path, user]);
+  }, [loading, navigate, needsUsername, path, user]);
 
   // Automatic Onboarding Tour when tutorial_completed === 0
   const searchParams = new URLSearchParams(window.location.search);
@@ -57,10 +66,8 @@ function AppShell() {
   const handleCompleteTour = async () => {
     if (user && user.tutorial_completed === 0) {
       try {
-        const res = await apiRequest<{ user: UserProfile }>('/api/auth/tutorial-complete', {
-          method: 'POST',
-        });
-        setUser(res.user);
+        const updated = await markTutorialCompleted(user.id);
+        setUser(updated);
       } catch {
         setUser((prev) => (prev ? { ...prev, tutorial_completed: 1 } : null));
       }
@@ -76,11 +83,11 @@ function AppShell() {
     );
   }
 
-  const matchMatch = path.match(/^\/match\/(\d+)$/);
-  const activeMatchId = matchMatch ? Number(matchMatch[1]) : null;
+  const matchMatch = path.match(/^\/match\/([A-Za-z0-9_-]+)$/);
+  const activeMatchId = matchMatch ? matchMatch[1] : null;
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#090d16] text-slate-100">
+    <div className="min-h-screen overflow-x-clip bg-[#090d16] text-slate-100">
       <Navbar
         currentPath={path}
         onNavigate={navigate}
@@ -88,12 +95,18 @@ function AppShell() {
         onOpenPremium={() => setPremiumOpen(true)}
       />
 
-      {path === '/' && !user && <LandingPage onNavigate={navigate} />}
-      {path === '/login' && !user && <AuthPage mode="login" onNavigate={navigate} />}
-      {path === '/register' && !user && <AuthPage mode="register" onNavigate={navigate} />}
+      {needsUsername && <AuthPage mode="register" onNavigate={navigate} />}
+      {!needsUsername && path === '/' && !user && <LandingPage onNavigate={navigate} />}
+      {!needsUsername && path === '/login' && !user && (
+        <AuthPage mode="login" onNavigate={navigate} />
+      )}
+      {!needsUsername && path === '/register' && !user && (
+        <AuthPage mode="register" onNavigate={navigate} />
+      )}
       {user && path === '/dashboard' && (
         <DashboardPage onNavigate={navigate} onOpenPremium={() => setPremiumOpen(true)} />
       )}
+      {user && path === '/events' && <EventsPage onNavigate={navigate} />}
       {user && activeMatchId !== null && (
         <MatchRoomPage
           matchId={activeMatchId}
@@ -124,8 +137,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
